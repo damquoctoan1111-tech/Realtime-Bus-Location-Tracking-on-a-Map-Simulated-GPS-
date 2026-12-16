@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Theo dõi xe buýt</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet 1.9.4 (tải từ CDN, không cần cài đặt) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="panel">
+      <h1>Xe buýt trực tuyến</h1>
+
+      <p id="status" class="status status-connecting">Đang kết nối...</p>
+
+      <div class="actions">
+        <button id="btn-fit" type="button">Xem tất cả xe</button>
+        <button id="btn-route" type="button">Xem cả tuyến</button>
+        <button id="btn-test" type="button" aria-pressed="false">Dữ liệu thử: tắt</button>
+      </div>
+
+      <h2>Danh sách xe</h2>
+      <ul id="bus-list" class="bus-list"></ul>
+      <p id="empty" class="empty">Chưa nhận được vị trí xe nào. Hãy bật dữ liệu thử hoặc chạy chương trình mô phỏng GPS.</p>
+      <p class="note">Tuyến và trạm: dữ liệu OpenStreetMap contributors (ODbL). Vị trí và tốc độ xe là dữ liệu mô phỏng.</p>
+    </aside>
+
+    <main id="map" aria-label="Bản đồ vị trí xe buýt"></main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

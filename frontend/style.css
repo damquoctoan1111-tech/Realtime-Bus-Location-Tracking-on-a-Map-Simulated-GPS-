@@ -1,0 +1,147 @@
+:root {
+  --ink: #17252a;
+  --paper: #f4f6f3;
+  --line: #d3dad5;
+  --green: #0b6e4f;
+  --amber: #f2a900;
+  --red: #b3261e;
+  --muted: #5b6b66;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  height: 100%;
+}
+
+.panel {
+  padding: 20px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.status {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: #e8ecea;
+}
+.status-connecting { color: var(--muted); }
+.status-open { color: #fff; background: var(--green); }
+.status-closed { color: #fff; background: var(--red); }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--green); }
+button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.bus-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bus-list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.bus-list .bus-name { font-weight: 600; }
+.bus-list .bus-meta { color: var(--muted); }
+
+.empty {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.empty[hidden] { display: none; }
+
+.note {
+  margin: 24px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+#map {
+  height: 100%;
+  min-height: 300px;
+}
+
+/* Biểu tượng xe trên bản đồ */
+.bus-pin {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  background: var(--amber);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+/* Điện thoại: bản đồ ở trên, danh sách ở dưới */
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: 60% 40%;
+  }
+  #map { order: 1; }
+  .panel {
+    order: 2;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+}
