@@ -5,6 +5,9 @@ Parameters:
   ConnectionHandlerArn:
     Type: String
     Default: arn:aws:lambda:us-east-1:750794683277:function:BusConnectionHandler
+  StageName:
+    Type: String
+    Default: prod
 
 Resources:
   WebSocketApi:
@@ -42,12 +45,22 @@ Resources:
       RouteKey: $default
       Target: !Sub integrations/${Integration}
 
-  ProdStage:
-    Type: AWS::ApiGatewayV2::Stage
-    DependsOn: [ConnectRoute, DisconnectRoute, DefaultRoute]
+  ApiDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn:
+      - ConnectRoute
+      - DisconnectRoute
+      - DefaultRoute
     Properties:
       ApiId: !Ref WebSocketApi
-      StageName: prod
+      Description: Initial deployment for WebSocket routes
+
+  ProdStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      DeploymentId: !Ref ApiDeployment
+      StageName: !Ref StageName
       AutoDeploy: true
 
   InvokePermission:
@@ -56,7 +69,7 @@ Resources:
       Action: lambda:InvokeFunction
       FunctionName: !Ref ConnectionHandlerArn
       Principal: apigateway.amazonaws.com
-      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${StageName}/*
 
   WebBucket:
     Type: AWS::S3::Bucket
@@ -89,8 +102,10 @@ Resources:
       Namespace: AWS/ApiGateway
       MetricName: IntegrationError
       Dimensions:
-        - {Name: ApiId, Value: !Ref WebSocketApi}
-        - {Name: Stage, Value: prod}
+        - Name: ApiId
+          Value: !Ref WebSocketApi
+        - Name: Stage
+          Value: !Ref StageName
       Statistic: Sum
       Period: 300
       EvaluationPeriods: 1
@@ -105,8 +120,10 @@ Resources:
       Namespace: AWS/ApiGateway
       MetricName: ExecutionError
       Dimensions:
-        - {Name: ApiId, Value: !Ref WebSocketApi}
-        - {Name: Stage, Value: prod}
+        - Name: ApiId
+          Value: !Ref WebSocketApi
+        - Name: Stage
+          Value: !Ref StageName
       Statistic: Sum
       Period: 300
       EvaluationPeriods: 1
@@ -118,11 +135,11 @@ Outputs:
   ApiId:
     Value: !Ref WebSocketApi
   StageName:
-    Value: prod
+    Value: !Ref StageName
   WebSocketUrl:
-    Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/prod
+    Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
   ManagementEndpoint:
-    Value: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/prod
+    Value: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
   BucketName:
     Value: !Ref WebBucket
   WebsiteUrl:
