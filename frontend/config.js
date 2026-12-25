@@ -3,7 +3,7 @@
 window.APP_CONFIG = {
   // WebSocket URL của API Gateway, dạng:
   // wss://<api-id>.execute-api.us-east-1.amazonaws.com/<stage>
-  WS_URL: "wss://g40z1bz7fd.execute-api.us-east-1.amazonaws.com/prod",
+    WS_URL: "wss://[g40z1bz7fd.execute-api.us-east-1.amazonaws.com/prod](https://g40z1bz7fd.execute-api.us-east-1.amazonaws.com/prod)",
 
   // true: trang tự gửi yêu cầu để Lambda thử trả về tọa độ giả (dùng khi test riêng).
   // false: chỉ nhận dữ liệu thật do BusBroadcast đẩy xuống.
