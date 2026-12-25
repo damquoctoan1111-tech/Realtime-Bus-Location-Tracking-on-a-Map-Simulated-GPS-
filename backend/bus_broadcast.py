@@ -28,6 +28,16 @@ def get_connections():
 def lambda_handler(event, context):
     messages = []
 
+    location = event.get("location")
+
+    if isinstance(location, dict):
+        messages.append(json.dumps(location, default=float, ensure_ascii=False))
+        print(json.dumps({
+            "event": "broadcast_received",
+            "busId": location.get("busId"),
+            "timestamp": location.get("timestamp")
+        }))
+
     for record in event.get("Records", []):
         if record.get("eventName") not in ("INSERT", "MODIFY"):
             continue
@@ -54,6 +64,11 @@ def lambda_handler(event, context):
     endpoint = os.environ.get("WS_ENDPOINT")
 
     if not endpoint:
+        print(json.dumps({
+            "event": "broadcast_waiting",
+            "processed": len(messages),
+            "sent": 0
+        }))
         return {
             "processed": len(messages),
             "sent": 0,

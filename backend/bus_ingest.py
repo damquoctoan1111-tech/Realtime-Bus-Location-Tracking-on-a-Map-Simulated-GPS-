@@ -1,3 +1,5 @@
+import json
+import os
 import boto3
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
@@ -93,6 +95,40 @@ def lambda_handler(event, context):
                 "message": "Old or duplicate GPS data"
             }
         raise
+
+    print(json.dumps({
+        "event": "gps_saved",
+        "busId": bus_id,
+        "timestamp": timestamp
+    }))
+
+    broadcast_function = os.environ.get("BROADCAST_FUNCTION")
+
+    if broadcast_function:
+        try:
+            response = boto3.client("lambda").invoke(
+                FunctionName=broadcast_function,
+                InvocationType="Event",
+                Payload=json.dumps(
+                    {"location": item},
+                    default=float,
+                    ensure_ascii=False
+                ).encode("utf-8")
+            )
+
+            print(json.dumps({
+                "event": "broadcast_queued",
+                "busId": bus_id,
+                "statusCode": response["StatusCode"]
+            }))
+
+        except ClientError as error:
+            print(json.dumps({
+                "event": "broadcast_enqueue_failed",
+                "busId": bus_id,
+                "error": error.response["Error"]["Code"]
+            }))
+            raise
 
     return {
         "statusCode": 200,

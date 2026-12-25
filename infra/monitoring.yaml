@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: BusTracking Lambda monitoring
+
+Resources:
+  BusIngestErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: BusTracking-BusIngest-Errors
+      AlarmDescription: Monitor BusIngest invocation errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: BusIngest
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      ActionsEnabled: false
+      Tags:
+        - Key: Project
+          Value: BusTracking
+        - Key: Owner
+          Value: '24110355'
+
+  BusBroadcastErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: BusTracking-BusBroadcast-Errors
+      AlarmDescription: Monitor BusBroadcast invocation errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: BusBroadcast
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      ActionsEnabled: false
+      Tags:
+        - Key: Project
+          Value: BusTracking
+        - Key: Owner
+          Value: '24110355'

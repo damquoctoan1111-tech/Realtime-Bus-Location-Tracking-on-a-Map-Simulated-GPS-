@@ -1,0 +1,315 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "BusTracking Week 3 backend infrastructure using existing LabRole",
+  "Parameters": {
+    "WebSocketEndpoint": {
+      "Type": "String",
+      "Default": "",
+      "Description": "HTTPS API Gateway WebSocket management endpoint"
+    }
+  },
+  "Resources": {
+    "BusLocations": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": "BusLocations",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "busId",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "busId",
+            "KeyType": "HASH"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      }
+    },
+    "Connections": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": "Connections",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "connectionId",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "connectionId",
+            "KeyType": "HASH"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      }
+    },
+    "BusBroadcastLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/BusBroadcast",
+        "RetentionInDays": 30,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      }
+    },
+    "BusBroadcast": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "BusBroadcast",
+        "Runtime": "python3.13",
+        "Handler": "index.lambda_handler",
+        "Role": {
+          "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole"
+        },
+        "MemorySize": 128,
+        "Timeout": 3,
+        "Code": {
+          "ZipFile": "import json\nimport os\nimport boto3\nfrom boto3.dynamodb.types import TypeDeserializer\n\ntable = boto3.resource(\"dynamodb\").Table(\"Connections\")\ndeserializer = TypeDeserializer()\n\n\ndef get_connections():\n    connections = set()\n    params = {\"ProjectionExpression\": \"connectionId\"}\n\n    while True:\n        response = table.scan(**params)\n\n        connections.update(\n            item[\"connectionId\"]\n            for item in response[\"Items\"]\n        )\n\n        if \"LastEvaluatedKey\" not in response:\n            return connections\n\n        params[\"ExclusiveStartKey\"] = response[\"LastEvaluatedKey\"]\n\n\ndef lambda_handler(event, context):\n    messages = []\n\n    location = event.get(\"location\")\n\n    if isinstance(location, dict):\n        messages.append(json.dumps(location, default=float, ensure_ascii=False))\n        print(json.dumps({\n            \"event\": \"broadcast_received\",\n            \"busId\": location.get(\"busId\"),\n            \"timestamp\": location.get(\"timestamp\")\n        }))\n\n    for record in event.get(\"Records\", []):\n        if record.get(\"eventName\") not in (\"INSERT\", \"MODIFY\"):\n            continue\n\n        image = record[\"dynamodb\"].get(\"NewImage\")\n\n        if not image:\n            continue\n\n        location = {\n            key: deserializer.deserialize(value)\n            for key, value in image.items()\n        }\n\n        payload = json.dumps(\n            location,\n            default=float,\n            ensure_ascii=False\n        )\n\n        print(payload)\n        messages.append(payload)\n\n    endpoint = os.environ.get(\"WS_ENDPOINT\")\n\n    if not endpoint:\n        print(json.dumps({\n            \"event\": \"broadcast_waiting\",\n            \"processed\": len(messages),\n            \"sent\": 0\n        }))\n        return {\n            \"processed\": len(messages),\n            \"sent\": 0,\n            \"status\": \"Waiting for WebSocket endpoint\"\n        }\n\n    gateway = boto3.client(\n        \"apigatewaymanagementapi\",\n        endpoint_url=endpoint\n    )\n\n    connections = get_connections()\n    sent = 0\n\n    for payload in messages:\n        for connection_id in list(connections):\n            try:\n                gateway.post_to_connection(\n                    ConnectionId=connection_id,\n                    Data=payload.encode(\"utf-8\")\n                )\n                sent += 1\n\n            except gateway.exceptions.GoneException:\n                table.delete_item(\n                    Key={\"connectionId\": connection_id}\n                )\n                connections.discard(connection_id)\n\n    return {\n        \"processed\": len(messages),\n        \"sent\": sent,\n        \"status\": \"Completed\"\n    }\n"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ],
+        "Environment": {
+          "Variables": {
+            "WS_ENDPOINT": {
+              "Ref": "WebSocketEndpoint"
+            }
+          }
+        }
+      },
+      "DependsOn": [
+        "Connections",
+        "BusBroadcastLogs"
+      ]
+    },
+    "BusIngestLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/BusIngest",
+        "RetentionInDays": 30,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      }
+    },
+    "BusIngest": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "BusIngest",
+        "Runtime": "python3.13",
+        "Handler": "index.lambda_handler",
+        "Role": {
+          "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole"
+        },
+        "MemorySize": 128,
+        "Timeout": 10,
+        "Code": {
+          "ZipFile": "import json\nimport os\nimport boto3\nfrom decimal import Decimal, InvalidOperation\nfrom datetime import datetime, timezone\nfrom botocore.exceptions import ClientError\n\ndynamodb = boto3.resource(\"dynamodb\")\ntable = dynamodb.Table(\"BusLocations\")\n\n\ndef number(value):\n    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):\n        raise ValueError(\"Invalid number\")\n\n    value = Decimal(str(value))\n\n    if not value.is_finite():\n        raise ValueError(\"Invalid number\")\n\n    return value\n\n\ndef lambda_handler(event, context):\n    try:\n        bus_id = event[\"busId\"]\n        route_id = event[\"routeId\"]\n\n        if not isinstance(bus_id, str) or not bus_id.strip():\n            raise ValueError(\"Invalid busId\")\n\n        if not isinstance(route_id, str) or not route_id.strip():\n            raise ValueError(\"Invalid routeId\")\n\n        latitude = number(event[\"latitude\"])\n        longitude = number(event[\"longitude\"])\n        speed = number(event[\"speed\"])\n\n        if not -90 <= latitude <= 90:\n            raise ValueError(\"Invalid latitude\")\n\n        if not -180 <= longitude <= 180:\n            raise ValueError(\"Invalid longitude\")\n\n        if speed < 0:\n            raise ValueError(\"Invalid speed\")\n\n        timestamp = datetime.fromisoformat(event[\"timestamp\"])\n\n        if timestamp.tzinfo is None:\n            raise ValueError(\"Timestamp requires timezone\")\n\n        timestamp = timestamp.astimezone(timezone.utc)\n        timestamp = timestamp.isoformat(timespec=\"microseconds\").replace(\"+00:00\", \"Z\")\n\n        item = {\n            \"busId\": bus_id,\n            \"routeId\": route_id,\n            \"latitude\": latitude,\n            \"longitude\": longitude,\n            \"speed\": speed,\n            \"timestamp\": timestamp\n        }\n\n        for key in [\"heading\", \"distM\", \"distToNextStopM\"]:\n            if event.get(key) is not None:\n                item[key] = number(event[key])\n\n        if isinstance(event.get(\"nextStop\"), str):\n            item[\"nextStop\"] = event[\"nextStop\"]\n\n    except (KeyError, ValueError, TypeError, InvalidOperation) as error:\n        return {\n            \"statusCode\": 400,\n            \"message\": str(error)\n        }\n\n    try:\n        table.put_item(\n            Item=item,\n            ConditionExpression=\"attribute_not_exists(#id) OR #ts < :ts\",\n            ExpressionAttributeNames={\n                \"#id\": \"busId\",\n                \"#ts\": \"timestamp\"\n            },\n            ExpressionAttributeValues={\n                \":ts\": timestamp\n            }\n        )\n\n    except ClientError as error:\n        if error.response[\"Error\"][\"Code\"] == \"ConditionalCheckFailedException\":\n            return {\n                \"statusCode\": 409,\n                \"message\": \"Old or duplicate GPS data\"\n            }\n        raise\n\n    print(json.dumps({\n        \"event\": \"gps_saved\",\n        \"busId\": bus_id,\n        \"timestamp\": timestamp\n    }))\n\n    broadcast_function = os.environ.get(\"BROADCAST_FUNCTION\")\n\n    if broadcast_function:\n        try:\n            response = boto3.client(\"lambda\").invoke(\n                FunctionName=broadcast_function,\n                InvocationType=\"Event\",\n                Payload=json.dumps(\n                    {\"location\": item},\n                    default=float,\n                    ensure_ascii=False\n                ).encode(\"utf-8\")\n            )\n\n            print(json.dumps({\n                \"event\": \"broadcast_queued\",\n                \"busId\": bus_id,\n                \"statusCode\": response[\"StatusCode\"]\n            }))\n\n        except ClientError as error:\n            print(json.dumps({\n                \"event\": \"broadcast_enqueue_failed\",\n                \"busId\": bus_id,\n                \"error\": error.response[\"Error\"][\"Code\"]\n            }))\n            raise\n\n    return {\n        \"statusCode\": 200,\n        \"message\": \"Bus location updated successfully\",\n        \"busId\": bus_id\n    }\n"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ],
+        "Environment": {
+          "Variables": {
+            "BROADCAST_FUNCTION": {
+              "Ref": "BusBroadcast"
+            }
+          }
+        }
+      },
+      "DependsOn": [
+        "BusLocations",
+        "BusIngestLogs"
+      ]
+    },
+    "BusConnectionHandlerLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/BusConnectionHandler",
+        "RetentionInDays": 30,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      }
+    },
+    "BusConnectionHandler": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "BusConnectionHandler",
+        "Runtime": "python3.13",
+        "Handler": "index.lambda_handler",
+        "Role": {
+          "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole"
+        },
+        "MemorySize": 128,
+        "Timeout": 3,
+        "Code": {
+          "ZipFile": "import boto3\nfrom datetime import datetime, timezone\n\ntable = boto3.resource(\"dynamodb\").Table(\"Connections\")\n\n\ndef lambda_handler(event, context):\n    request = event.get(\"requestContext\", {})\n    route = request.get(\"routeKey\")\n    connection_id = request.get(\"connectionId\")\n\n    if not connection_id:\n        return {\n            \"statusCode\": 400,\n            \"body\": \"Missing connectionId\"\n        }\n\n    if route == \"$connect\":\n        table.put_item(\n            Item={\n                \"connectionId\": connection_id,\n                \"connectedAt\": datetime.now(timezone.utc)\n                    .isoformat().replace(\"+00:00\", \"Z\")\n            }\n        )\n\n        return {\n            \"statusCode\": 200,\n            \"body\": \"Connected\"\n        }\n\n    if route == \"$disconnect\":\n        table.delete_item(\n            Key={\"connectionId\": connection_id}\n        )\n\n        return {\n            \"statusCode\": 200,\n            \"body\": \"Disconnected\"\n        }\n\n    return {\n        \"statusCode\": 200,\n        \"body\": \"OK\"\n    }\n"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      },
+      "DependsOn": [
+        "Connections",
+        "BusConnectionHandlerLogs"
+      ]
+    },
+    "BusIngestIoTPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "BusIngest"
+        },
+        "Principal": "iot.amazonaws.com",
+        "SourceAccount": {
+          "Ref": "AWS::AccountId"
+        },
+        "SourceArn": {
+          "Fn::Sub": "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:rule/BusLocationRule"
+        }
+      }
+    },
+    "BusLocationRule": {
+      "Type": "AWS::IoT::TopicRule",
+      "Properties": {
+        "RuleName": "BusLocationRule",
+        "TopicRulePayload": {
+          "Description": "Receive GPS data and invoke BusIngest Lambda",
+          "Sql": "SELECT * FROM 'bus/location'",
+          "AwsIotSqlVersion": "2016-03-23",
+          "RuleDisabled": false,
+          "Actions": [
+            {
+              "Lambda": {
+                "FunctionArn": {
+                  "Fn::GetAtt": [
+                    "BusIngest",
+                    "Arn"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "BusTracking"
+          },
+          {
+            "Key": "Owner",
+            "Value": "24110355"
+          }
+        ]
+      },
+      "DependsOn": [
+        "BusIngestIoTPermission"
+      ]
+    }
+  },
+  "Outputs": {
+    "BusLocationsTable": {
+      "Value": {
+        "Ref": "BusLocations"
+      }
+    },
+    "ConnectionsTable": {
+      "Value": {
+        "Ref": "Connections"
+      }
+    },
+    "BusIngestArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "BusIngest",
+          "Arn"
+        ]
+      }
+    },
+    "BusBroadcastArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "BusBroadcast",
+          "Arn"
+        ]
+      }
+    },
+    "BusConnectionHandlerArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "BusConnectionHandler",
+          "Arn"
+        ]
+      }
+    }
+  }
+}
