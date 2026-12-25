@@ -93,7 +93,7 @@ Resources:
           - Effect: Allow
             Principal: '*'
             Action: s3:GetObject
-            Resource: !Sub ${WebBucket.Arn}/*
+            Resource: !Sub "${WebBucket.Arn}/*"
 
   IntegrationErrorAlarm:
     Type: AWS::CloudWatch::Alarm
