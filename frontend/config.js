@@ -7,7 +7,7 @@ window.APP_CONFIG = {
 
   // true: trang tự gửi yêu cầu để Lambda thử trả về tọa độ giả (dùng khi test riêng).
   // false: chỉ nhận dữ liệu thật do BusBroadcast đẩy xuống.
-  TEST_MODE: true,
+  TEST_MODE: false,
 
   // Tệp tuyến 06 (HCMUTE -> Bệnh viện Phạm Ngọc Thạch) lấy từ OpenStreetMap.
   ROUTE_URL: "route06.json",
